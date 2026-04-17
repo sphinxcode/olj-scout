@@ -1,0 +1,13 @@
+# Memory files contain credentials and personal data — never commit
+memory/account.json
+memory/olj-applied-log.csv
+memory/voice-profile.md
+memory/job-audit.md
+memory/olj-auth.json
+
+# Templates ARE committed — they're the safe starting point
+# memory/*.template → included
+
+# OS
+.DS_Store
+Thumbs.db

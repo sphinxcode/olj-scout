@@ -1,0 +1,36 @@
+{
+  "_instructions": [
+    "This is an example cron config for scheduling OLJ Scout daily.",
+    "To enable: copy this object into the 'jobs' array in ~/.openclaw/schedules/openclaw-jobs.json",
+    "Change 'agentId' to match your workspace name (e.g. 'main', or your custom workspace ID).",
+    "Change 'schedule.tz' to your local timezone (e.g. 'Asia/Manila', 'America/New_York').",
+    "Change 'schedule.expr' to your preferred time (cron format: minute hour * * day)."
+  ],
+  "id": "olj-scout-daily",
+  "agentId": "main",
+  "name": "OLJ Scout — Daily Scan",
+  "enabled": false,
+  "createdAtMs": 0,
+  "schedule": {
+    "expr": "0 9 * * *",
+    "kind": "cron",
+    "tz": "Asia/Singapore"
+  },
+  "sessionTarget": "isolated",
+  "wakeMode": "now",
+  "payload": {
+    "kind": "agentTurn",
+    "message": "Run the OLJ Scout — check inbox first, then scan the job board with your niche keywords. Draft for any matches. Send Telegram HITL signal. Log results to CSV. Stay quiet if nothing relevant.",
+    "timeoutSeconds": 300
+  },
+  "delivery": {
+    "mode": "none"
+  },
+  "state": {
+    "nextRunAtMs": null,
+    "lastRunAtMs": null,
+    "lastRunStatus": null,
+    "lastStatus": null,
+    "lastError": null
+  }
+}

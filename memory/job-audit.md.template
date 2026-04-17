@@ -1,0 +1,82 @@
+# Job Audit — Preferences & Rules
+
+Configure your niche keywords and skip triggers here. The scout reads this file before filtering any job.
+
+---
+
+## Keywords to Match
+
+Jobs containing ANY of these keywords are candidates for review.
+
+Replace or extend this list with your own niche.
+
+```
+n8n, automation, workflow, AI agent, chatbot, API integration, webhook,
+zapier, gohighlevel, manychat, airtable, scraper, voice agent,
+langchain, RAG, openai api, make.com, no-code, low-code,
+crm automation, funnel automation, python automation,
+telegram bot, whatsapp automation, meta api, instagram api
+```
+
+Your keywords:
+> [FILL IN — copy/modify the list above]
+
+---
+
+## Skip Triggers (Auto-Reject)
+
+Jobs matching ANY of these are skipped without drafting.
+
+These are pre-filled with common time-wasters. Edit as needed.
+
+- Test case or project submission required before conversation
+- Loom video required upfront
+- Google Form or Typeform wall before messaging
+- Survey or quiz as part of application
+- "Prove yourself" language in the posting
+- Job post is an assessment form, not a direct message opportunity
+- Same employer + same doc/portfolio link = duplicate posting (apply once only)
+
+Additional triggers to add:
+> [FILL IN if needed]
+
+---
+
+## Rate Floor
+
+Skip any job where the implied rate is below this threshold for technical work.
+
+Example: "$5 USD/hr" or "PHP 35,000/month"
+
+Your rate floor:
+> [FILL IN]
+
+---
+
+## Credit Rules
+
+OnlineJobs.ph charges credits per application sent.
+
+- Standard application: 3 credits
+- Diagnostic bypass (agency-written post with form wall): 1 credit — only for posts that look AI/agency-generated AND have a process wall. NOT for real-person posts with extra steps.
+
+Adjust if OLJ changes their credit model:
+> [FILL IN if different]
+
+---
+
+## What a "Real Person" Posting Looks Like
+
+The scout applies normally to real-person posts, even if they have extra steps. Signs of a real person:
+
+- Name appears in the post
+- Specific stack or problem described in plain language
+- Post reads like a brief, not a job description template
+- Fewer than 50 prior job posts (established but not agency-level)
+
+Agency/template posts (use diagnostic bypass if applying at all):
+
+- Over-structured with numbered requirements
+- Generic "we're a dynamic team" language
+- 6+ bullet point requirements when 2 would do
+- AI-generated-sounding descriptions

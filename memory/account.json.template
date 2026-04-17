@@ -1,0 +1,8 @@
+{
+  "email": "YOUR_OLJ_EMAIL",
+  "password": "YOUR_OLJ_PASSWORD",
+  "olj_profile_url": "https://www.onlinejobs.ph/jobseekers/info/YOUR_PROFILE_ID",
+  "session_name": "olj-scout",
+  "telegram_bot_token": "YOUR_TELEGRAM_BOT_TOKEN",
+  "telegram_chat_id": "YOUR_TELEGRAM_CHAT_ID"
+}
