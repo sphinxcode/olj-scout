@@ -22,6 +22,24 @@ You define what you're looking for. The scout finds it and waits for your call.
 
 ---
 
+## Security Warning
+
+This skill stores your OLJ login credentials and Telegram bot token in `memory/account.json` as plaintext JSON. This is the fastest setup path, but it has risks:
+
+- Anyone with read access to your filesystem (malware, cloud sync, shared machine) can read your credentials
+- A compromised Telegram bot token lets an attacker read your HITL signals and impersonate approvals
+- `.gitignore` prevents accidental commits but does NOT protect the file once you copy it outside the repo
+
+**Mitigations:**
+- Keep `~/.openclaw/` out of cloud sync (Dropbox, Google Drive, OneDrive)
+- Use a dedicated OLJ account for automation if possible — not your main account
+- Create a dedicated Telegram bot for this skill — don't reuse a bot token from other projects
+- If your machine is shared or managed by an employer: don't store production credentials here
+
+A more secure alternative: create environment variables (`OLJ_EMAIL`, `OLJ_PASSWORD`, etc.) and reference them in `account.json` as `$ENV_VAR_NAME`. OpenClaw's credential system may also support secret stores — check the [OpenClaw docs](https://docs.openclaw.ai) for your version.
+
+---
+
 ## Prerequisites
 
 Before installing:
@@ -50,11 +68,22 @@ Before installing:
 # 1. Clone the repo
 git clone https://github.com/YOUR_USERNAME/olj-scout.git
 
-# 2. Move the skill folder into your OpenClaw workspace skills directory
+# 2. Copy the skill folder into your OpenClaw workspace skills directory
 cp -r olj-scout ~/.openclaw/workspace/skills/olj-scout
+```
 
+> **Important:** After this copy, `memory/account.json` (once created by Setup Mode) lives at `~/.openclaw/workspace/skills/olj-scout/memory/account.json`. It is outside the git repository, so `.gitignore` no longer applies. The file is protected only by your filesystem permissions. Do not place `~/.openclaw/` inside a cloud-synced folder.
+
+```bash
 # 3. Restart the OpenClaw gateway
+
+# macOS / Linux:
 openclaw gateway restart
+# or: pkill -f openclaw && openclaw gateway start
+
+# Windows:
+# Stop the OpenClaw process from Task Manager or:
+# openclaw gateway stop && openclaw gateway start
 
 # 4. Verify the skill loaded
 openclaw skills list
@@ -82,7 +111,17 @@ The AI will ask you for:
 - Your Telegram bot token
 - Your Telegram chat ID
 
-It saves everything to `memory/account.json` (which is `.gitignore`d — never committed).
+It saves everything to `memory/account.json` (which is `.gitignore`d — never committed to the repo, but lives on your filesystem after the copy step).
+
+After saving, the skill sends a test ping to your Telegram bot to verify the token and chat_id work:
+
+```
+OLJ Scout setup complete. This is your test ping — if you see this, HITL is wired up correctly.
+```
+
+If you don't receive the test ping within 30 seconds, re-run setup and double-check your bot token and chat_id.
+
+> **Note on Telegram bots:** Each bot token delivers updates to only one `getUpdates` consumer at a time. If you use this bot token for other OpenClaw skills or integrations, they may interfere with each other. Use a dedicated bot for OLJ Scout.
 
 ### After setup: fill in your preferences
 
@@ -135,19 +174,44 @@ Skips inbox, runs straight to board scan.
 
 ### Scheduled daily run (cron)
 
-Copy the example config into your OpenClaw jobs file:
+Add the example config to your OpenClaw jobs file. **Do not overwrite the whole file** — add the new job object to the existing `jobs` array:
 
 ```bash
-# View the example
+# View the full example
 cat cron-config.example.json
-
-# Add to your OpenClaw schedule file
-# Edit ~/.openclaw/schedules/openclaw-jobs.json
-# Add the job object from cron-config.example.json into the "jobs" array
-# Set "enabled": true
-# Change "agentId" to match your workspace
-# Change "schedule.tz" to your timezone
 ```
+
+Then edit `~/.openclaw/schedules/openclaw-jobs.json` carefully:
+
+```json
+{
+  "version": 1,
+  "jobs": [
+    // ... your existing jobs ...
+    {
+      "id": "olj-scout-daily",
+      "agentId": "main",
+      "name": "OLJ Scout — Daily Scan",
+      "enabled": true,
+      "schedule": {
+        "expr": "0 9 * * *",
+        "kind": "cron",
+        "tz": "Asia/Manila"
+      },
+      "payload": {
+        "kind": "agentTurn",
+        "message": "Run the OLJ Scout — check inbox first, then scan the job board. Send Telegram HITL for any matches. Log results to CSV.",
+        "timeoutSeconds": 300
+      },
+      "delivery": { "mode": "none" },
+      "sessionTarget": "isolated",
+      "wakeMode": "now"
+    }
+  ]
+}
+```
+
+Change `"tz"` to your local timezone (e.g. `"America/New_York"`, `"Europe/London"`, `"Asia/Manila"`). Change `"agentId"` to match your workspace name. A full timezone list is at [en.wikipedia.org/wiki/List_of_tz_database_time_zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones).
 
 ---
 
@@ -215,6 +279,20 @@ See the cron setup in **Use Cases** above.
 
 ---
 
+## Terms of Service Notice
+
+OnlineJobs.ph's Terms of Service may prohibit automated scraping and automated messaging. By using this skill you take full responsibility for compliance with OLJ's ToS and any consequences including account suspension or credit loss.
+
+**Reduce risk:**
+- Set a conservative daily send cap (default: 5 per run)
+- Add delays between job page navigations
+- Do not run more than once per day
+- Review every draft via Telegram HITL before it sends — no bulk auto-send
+
+This skill is provided for educational purposes. Use it at your own risk and in accordance with the platform's rules.
+
+---
+
 ## Publishing to ClawHub
 
 Share your customized scout with others:
@@ -227,7 +305,9 @@ npm i -g clawhub
 clawhub login
 
 # 3. Get your owner ID (shown after login)
-# Update _meta.json: replace "YOUR_CLAWHUB_OWNER_ID" with your actual ID
+# REQUIRED: Open _meta.json and replace "YOUR_CLAWHUB_OWNER_ID" with your actual owner ID
+# Your owner ID looks like: kn76zg2atzm4c867qvv9ykv77n8366cn
+# The publish command will fail or publish to a wrong owner if this is not set
 
 # 4. Publish
 clawhub skill publish ./olj-scout \

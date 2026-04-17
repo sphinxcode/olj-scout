@@ -55,16 +55,66 @@ Then initialize memory files if they don't exist:
 - Copy `memory/voice-profile.md.template` → `memory/voice-profile.md`
 - Copy `memory/job-audit.md.template` → `memory/job-audit.md`
 
+Send a Telegram test ping to verify the bot token and chat_id work:
+
+```
+POST https://api.telegram.org/bot{{telegram_bot_token}}/sendMessage
+{
+  "chat_id": "{{telegram_chat_id}}",
+  "text": "OLJ Scout setup complete. This is your test ping — if you see this, HITL is wired up correctly."
+}
+```
+
+If the API call returns an error:
+- `401 Unauthorized` → bot token is wrong. Ask the user to re-enter it.
+- `400 Bad Request: chat not found` → chat_id is wrong. Ask the user to send a message to their bot first, then re-fetch getUpdates to get the correct chat_id.
+
 Tell the user:
 
 ```
-Setup complete. Memory files created.
+Setup complete. Memory files created. Test ping sent to Telegram.
 
 Next: fill in memory/voice-profile.md with your message style, and memory/job-audit.md with your niche keywords.
 Then run the skill again to start your first scan.
 ```
 
 **STOP here until the user confirms their memory files are filled in.**
+
+---
+
+## STARTUP VALIDATION — Run Before Every Scan
+
+Before executing the main workflow, run these checks every time the skill starts:
+
+**1. Validate account.json has no placeholder strings:**
+
+Read `memory/account.json`. If any value equals `YOUR_OLJ_EMAIL`, `YOUR_OLJ_PASSWORD`, `YOUR_TELEGRAM_BOT_TOKEN`, `YOUR_TELEGRAM_CHAT_ID`, or any string starting with `YOUR_` — halt immediately and tell the user:
+
+```
+account.json still contains placeholder values. Run setup again:
+"Run the OLJ Scout setup — ask me for my credentials"
+```
+
+Do not proceed until all 6 fields contain real values.
+
+**2. Validate voice-profile.md is filled in:**
+
+Read `memory/voice-profile.md`. If it contains `[FILL IN]` anywhere — warn the user:
+
+```
+voice-profile.md still has unfilled sections. Drafts will be generic.
+Open memory/voice-profile.md and replace all [FILL IN] sections before running.
+```
+
+Halt if the cover letter format section is empty. Warn (but continue) if other sections are incomplete.
+
+**3. Resume pending approvals from previous runs:**
+
+Read `memory/olj-applied-log.csv`. Find any row with `status=pending_approval`.
+
+For each pending row: re-send the Telegram HITL signal with the original draft (note: draft text is not stored in CSV — re-signal with job URL and ask user to APPROVE/SKIP based on the job URL). Append `[PENDING REMINDER]` to the message so the user knows this is a follow-up.
+
+Update the CSV row to `status=pending_reminded` after re-signaling.
 
 ---
 
@@ -242,7 +292,9 @@ agent-browser --session {{session_name}} get text @eX --json
 **1. Check applied log first:**
 Read `memory/olj-applied-log.csv`. If the job URL already exists in the `url` column → skip, do not draft.
 
-**2. Apply skip triggers:**
+**2. Apply skip triggers (runs BEFORE keyword match):**
+Skip triggers are checked first. If any trigger matches, skip immediately — do not check keywords.
+
 If the job matches any skip trigger from `memory/job-audit.md` → skip.
 
 Common defaults (pre-filled in template):
@@ -253,7 +305,7 @@ Common defaults (pre-filled in template):
 - "Prove yourself" language
 - Rate implies below your rate floor for technical work
 
-**3. Apply keyword match:**
+**3. Apply keyword match (only if skip triggers passed):**
 If the job description does NOT contain at least one keyword from your match list → skip.
 
 **4. Duplicate check:**
@@ -291,10 +343,13 @@ POST https://api.telegram.org/bot{{telegram_bot_token}}/sendMessage
 
 **Wait for reply.**
 
-Use Telegram getUpdates to poll for reply:
+Use Telegram getUpdates to poll for reply. Track the `update_id` of the message you just sent so you only process replies that arrive AFTER the signal — not older messages:
+
 ```
-GET https://api.telegram.org/bot{{telegram_bot_token}}/getUpdates
+GET https://api.telegram.org/bot{{telegram_bot_token}}/getUpdates?offset={{last_update_id+1}}
 ```
+
+Store the `update_id` of each getUpdates response. Always pass `offset=last_update_id+1` on the next poll to avoid processing the same message twice. This also prevents interference if you use this bot token for other purposes.
 
 Parse the most recent message from your `telegram_chat_id`.
 
@@ -309,6 +364,20 @@ Parse the most recent message from your `telegram_chat_id`.
 
 **No reply within 10 minutes:**
 → Log with `status=pending_approval`. Move to next job.
+
+---
+
+### STEP 8.5 — Daily Send Cap Check
+
+Before sending, count CSV rows with `status=sent` or `status=edited_and_sent` where `date` equals today's date.
+
+**If count >= 5:** halt sending. Log this job as `status=skipped` with note `"Daily cap reached"`. Send one Telegram message:
+
+```
+OLJ SCOUT — Daily cap reached (5 messages sent today). Remaining matches saved as skipped.
+```
+
+This prevents burning OLJ credits on a bad filter configuration. Adjust the cap by editing this section if your filter is well-tuned.
 
 ---
 
@@ -355,16 +424,22 @@ date,url,title,employer,salary_range,status,notes
 
 Then append:
 ```
-YYYY-MM-DD,[job URL],[job title],[employer name],[salary range],[status],[notes]
+YYYY-MM-DD,[job URL],[job title],[employer name],[salary range as raw text from listing],[status],[notes]
 ```
+
+**Note on salary_range:** Store the raw salary text from the listing (e.g. `"$800-1500/month"`, `"up to PHP 60K"`, `"$10/hr"`). Do not normalize. The rate floor filter in Step 6 is judgment-based — the skill reads the raw salary and applies the floor from `memory/job-audit.md`. If the salary format is ambiguous, err on the side of including the job and letting the Telegram HITL be the final gate.
 
 Status values:
 - `sent` — message successfully sent after APPROVE
 - `edited_and_sent` — message sent after user EDIT
 - `skipped` — user replied SKIP
 - `pending_approval` — no reply within 10 minutes
+- `pending_reminded` — reminder sent on next run
+- `daily_cap_reached` — skipped due to daily send cap
 
 Notes column: brief reason (e.g. "Match: n8n + GHL stack" or "Skipped: form wall")
+
+**Concurrency note:** Do not run two instances of this skill simultaneously. The CSV is append-only but not file-locked. Concurrent writes (e.g., manual run during a cron run) can produce duplicate rows. If duplicates appear, the url dedup in Step 6 will catch them on future runs — but the duplicate send has already happened.
 
 ---
 
@@ -385,6 +460,16 @@ agent-browser --session {{session_name}} close
 agent-browser --session {{session_name}} state load memory/olj-auth.json
 # If load fails → full login (STEP 2)
 ```
+
+4. If Cloudflare persists after session reset → halt and send Telegram alert:
+
+```
+OLJ SCOUT — Cloudflare blocking navigation. Automation may be rate-limited.
+Manual login at https://www.onlinejobs.ph may be required to reset the block.
+Run will resume on next trigger.
+```
+
+Do not retry indefinitely. Halt the run cleanly.
 
 ---
 
